@@ -1,0 +1,13 @@
+# Виртуальное окружение
+.venv/
+
+# Кэш Python и инструментов
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# Редакторы и ОС
+.idea/
+.vscode/
+
+data/
