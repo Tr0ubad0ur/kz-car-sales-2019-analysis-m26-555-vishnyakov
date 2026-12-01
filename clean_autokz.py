@@ -38,6 +38,8 @@ DROP_COLUMNS = [
     "Форма расчета",
     "Тип клиента",
     "Локализация производства",
+    "Наименование дилерского центра",
+    "Сегментация Eng",
 ]
 
 MONTHS = {
@@ -140,10 +142,11 @@ def clean_engine_volume(row):
     if not m:  # 'AT', 'MT' — сдвиг столбцов
         return float("nan")
     value = float(m.group())
+    if row["brand"] == "Chevrolet" and row["model"] == "Niva":
+        if value > 1.7:
+            return 1.7
     if value > 10:
-        if row["brand"] == "Chevrolet" and row["model"] == "Niva":
-            return 1.7  # 21.7, 22.7 ... — модальный объём Niva
-        return float("nan")  # остальное смотрим вручную
+        return float("nan")
     if value == 0:  # 0 — заглушка вместо пропуска
         return float("nan")
     return round(value, 1)  # 1,596 -> 1.6
