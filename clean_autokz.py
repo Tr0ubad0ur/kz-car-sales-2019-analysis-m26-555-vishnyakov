@@ -22,24 +22,23 @@ COLUMNS_RU_EN = {
     "Коробка передач": "transmission",
     "Тип привода": "drive_type",
     "Регион": "region",
-    "Наименование дилерского центра": "dealer_center",
     "Количество": "quantity",
     "Цена, USD": "price_usd",
     "Продажа, USD": "total_usd",
     "Область": "oblast",
     "Сегментация 2013": "segment_2013",
     "Класс 2013": "class_2013",
-    "Сегментация Eng": "segment_eng",
 }
-# Столбцы из задания (Тип платежа, Сегмент, Тип клиента, Модификация, Локализация)
+# Столбцы из задания: Дилер, Тип платежа, Сегмент, Сегмент ЕПР, Локализация,
+# Тип клиента, Модификация (в файле они называются чуть иначе)
 DROP_COLUMNS = [
-    "Модификация",
+    "Наименование дилерского центра",  # Дилер
+    "Форма расчета",  # Тип платежа
     "Сегмент",
-    "Форма расчета",
-    "Тип клиента",
+    "Сегментация Eng",  # Сегмент ЕПР
     "Локализация производства",
-    "Наименование дилерского центра",
-    "Сегментация Eng",
+    "Тип клиента",
+    "Модификация",
 ]
 
 MONTHS = {
@@ -120,14 +119,23 @@ def map_transmission(value):
     """Сводит ~84 написания к двум категориям: Автомат / Механика."""
     if pd.isna(value):
         return pd.NA
-    v = str(value).upper().translate(CYR2LAT).replace(" ", "")
-    if any(t in v for t in ("AT", "CVT", "DSG", "AMT", "TRONIC", "AKP")):
+    v = str(value).upper().replace(" ", "").replace("/", "")
+    # Русские аббревиатуры проверяем до замены кириллицы на латиницу
+    if "АКП" in v:
         return "Автомат"
-    if any(t in v for t in ("MT", "MKP", "MEX")):
+    if "МКП" in v:
+        return "Механика"
+    v = v.translate(CYR2LAT)
+    if any(
+        t in v
+        for t in ("AT", "CVT", "DSG", "DCT", "PDK", "AMT", "TRONIC", "POWERSHIFT")
+    ):
+        return "Автомат"
+    if "MT" in v or "MEX" in v or re.fullmatch(r"\dM", v):
         return "Механика"
     if re.fullmatch(r"\d?A", v):  # '6A'
         return "Автомат"
-    return pd.NA  # '4WD', '0' и т.п. — сдвиг столбцов
+    return pd.NA  # '4WD', '0', 'РЕДУКТОР' и т.п.
 
 
 def clean_engine_volume(row):
@@ -136,17 +144,14 @@ def clean_engine_volume(row):
     if pd.isna(raw):
         return float("nan")
     s = str(raw).upper().replace(",", ".")
-    if "Л.С" in s:  # указана мощность, а не объём (Jaguar 400)
+    if "Л.С" in s or "KWH" in s:  # мощность или ёмкость батареи, а не объём
         return float("nan")
     m = re.search(r"\d+\.?\d*", s)
     if not m:  # 'AT', 'MT' — сдвиг столбцов
         return float("nan")
     value = float(m.group())
     if row["brand"] == "Chevrolet" and row["model"] == "Niva":
-        if value > 1.7:
-            return 1.7
-    if value > 10:
-        return float("nan")
+        return 1.7
     if value == 0:  # 0 — заглушка вместо пропуска
         return float("nan")
     return round(value, 1)  # 1,596 -> 1.6
@@ -198,6 +203,9 @@ def clean(df):
         "class_2013",
     ):
         df[col] = df[col].astype("category")
+
+    # Повторы, появившиеся после нормализации, не удаляем (см. ноутбук)
+    print(f"Повторов после нормализации (оставлены): {df.duplicated().sum()}")
     return df
 
 
